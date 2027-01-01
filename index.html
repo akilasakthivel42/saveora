@@ -1,0 +1,69 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Saveora</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#c780e8">
+<meta name="claude:search" content="Saveora is a 2027 savings challenge app. Tap an empty rainbow heart, type the amount saved and confirm to lock it. Each month has daily hearts, four weekly hearts and a month-end total with a count of each amount.">
+<style>
+:root{color-scheme:light;--bg:#f6ecf8;--card:#fff;--ink:#37283d;--mut:#806f86;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1e1622;--card:#2c2132;--ink:#f5eaf8;--mut:#bcaac3}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1e1622;--card:#2c2132;--ink:#f5eaf8;--mut:#bcaac3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:16px}h1{font:italic 700 34px Georgia,serif;margin:4px 0;text-align:center}h2{font-size:17px;margin:18px 0 8px}
+button,input{font:inherit;border-radius:12px;border:1px solid #cbb3d3;background:var(--card);color:var(--ink);padding:11px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.h{position:relative;border:0;background:none;padding:0;aspect-ratio:1}
+.h svg{width:100%;height:100%;display:block}.h path{stroke:var(--c);stroke-width:5;fill:var(--c);fill-opacity:.4}.h.f path{fill-opacity:1;stroke:var(--ink)}
+#cheer{position:fixed;left:16px;right:16px;top:40%;background:var(--card);border:3px solid #c780e8;border-radius:18px;padding:20px;text-align:center;font-size:22px;font-weight:700;pointer-events:none}
+.rain{position:fixed;top:-40px;font-size:30px;pointer-events:none;animation:fall 2.5s linear forwards}@keyframes fall{to{transform:translateY(110vh) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.rain{display:none}}
+.h span{white-space:pre-line;text-align:center;line-height:1.1;align-content:center;position:absolute;inset:0;display:grid;place-items:center;padding-bottom:8%;font-size:12px;font-weight:700;color:var(--ink)}.h.f span{color:#111}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-top:16px}
+#box{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:20px}#box .card{width:100%;max-width:320px}#box input{width:100%;margin:10px 0}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Saveora</h1>
+<div class="row"><button id="prev" aria-label="Previous month">‹</button><strong id="month"></strong><button id="next" aria-label="Next month">›</button></div>
+<p id="lock" style="text-align:center;color:var(--mut)"></p>
+<h2>Daily savings</h2><div class="grid" id="days"></div>
+<h2>Weekly savings</h2><div class="grid" id="weeks"></div>
+<div class="card" id="sum"></div>
+</main>
+<div id="cheer" role="status" hidden></div>
+<div id="box" hidden><div class="card"><b id="what"></b><input id="amt" type="number" inputmode="numeric" min="1" max="1000000" placeholder="Amount ₹"><input id="note" maxlength="100" placeholder="Note (optional)"><p id="warn"></p><div class="row"><button id="cancel">Cancel</button><button id="ok">Save</button></div></div></div>
+<script>
+const $=i=>document.getElementById(i),KEY='saveora_2027',NAMES='January February March April May June July August September October November December'.split(' '),COL=['#ff6b6b','#ff9f43','#ffd93d','#6bcb77','#4d96ff','#7b7ff0','#c780e8'];
+let data={},readOk=true;try{data=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){readOk=false}
+const now=new Date(),y=now.getFullYear(),last=y>2027?11:y<2027?0:now.getMonth();
+let notes={};try{notes=JSON.parse(localStorage.getItem('saveora_notes')||'{}')}catch(e){}
+let m=last,pick=null,sure=false;
+function heart(key,label,i,name){const b=document.createElement('button'),v=data[key];b.className='h'+(v?' f':'');b.style.setProperty('--c',COL[i%7]);
+b.setAttribute('aria-label',name+(v?', saved ₹'+v:', empty'));
+b.innerHTML='<svg viewBox="0 0 100 100"><path d="M50 90C20 68 5 52 5 32C5 18 16 8 29 8C39 8 46 14 50 22C54 14 61 8 71 8C84 8 95 18 95 32C95 52 80 68 50 90Z"/></svg><span></span>';
+b.querySelector('span').textContent=v?label+'\n₹'+v:label;
+b.onclick=()=>{if(v){const c=$('cheer');c.textContent=name+': ₹'+v+(notes[key]?' – '+notes[key]:' (no note)');c.hidden=false;clearTimeout(timer);timer=setTimeout(()=>c.hidden=true,3000);return}if(!readOk||m>last)return;$('note').value='';$('note').disabled=false;pick={key,name};sure=false;$('what').textContent=name;$('amt').value='';$('amt').disabled=false;$('warn').textContent='';$('ok').textContent='Save';$('box').hidden=false;$('amt').focus()};
+b.oncontextmenu=ev=>{ev.preventDefault();if(!v||!readOk)return;const c=$('cheer');c.hidden=false;clearTimeout(timer);timer=setTimeout(()=>{c.hidden=true;armed=null},3000);
+if(armed!==key){armed=key;c.textContent='Long press again to delete '+name+' (₹'+v+')';return}
+armed=null;delete data[key];delete notes[key];try{localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem('saveora_notes',JSON.stringify(notes))}catch(e){}c.textContent='Deleted. Ippo thirumba type pannunga.';draw()};
+b.style.userSelect='none';return b}
+function draw(){const n=new Date(2027,m+1,0).getDate(),p='m'+m+'-';
+$('month').textContent=NAMES[m]+' 2027';$('prev').disabled=m===0;$('next').disabled=m>=11;
+$('lock').textContent=!readOk?'Saved data could not be read.':m>last?'Preview only. '+NAMES[m]+' opens on 1 '+NAMES[m]+'.':'';
+$('days').replaceChildren(...[...Array(n)].map((_,i)=>heart(p+'d'+(i+1),(i+1)+'\n'+'Sun Mon Tue Wed Thu Fri Sat'.split(' ')[new Date(2027,m,i+1).getDay()],i,NAMES[m]+' '+(i+1))));
+$('weeks').replaceChildren(...[0,1,2,3].map(i=>heart(p+'w'+i,'W'+(i+1),i,NAMES[m]+' week '+(i+1))));
+const vals=Object.keys(data).filter(k=>k.startsWith(p)).map(k=>data[k]),done=now>=new Date(2027,m,n)||vals.length===n+4,s=$('sum');
+s.textContent='';const line=t=>{const d=document.createElement('p');d.textContent=t;s.append(d)};
+if(!done){line('Month total will show on '+n+' '+NAMES[m]+'.');return}
+line('Total saved: ₹'+vals.reduce((a,b)=>a+b,0).toLocaleString('en-IN'));
+const c={};vals.forEach(v=>c[v]=(c[v]||0)+1);Object.keys(c).sort((a,b)=>a-b).forEach(v=>line('₹'+v+' × '+c[v]+' = ₹'+(v*c[v]).toLocaleString('en-IN')))}
+$('ok').onclick=()=>{const v=Number($('amt').value);if(!Number.isInteger(v)||v<1||v>1000000){$('warn').textContent='Enter a whole amount.';return}
+if(!sure){sure=true;$('amt').disabled=true;$('note').disabled=true;$('warn').textContent='Save ₹'+v+'? You cannot change it later.';$('ok').textContent='Confirm';return}
+data[pick.key]=v;try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){delete data[pick.key];$('warn').textContent='Phone could not save this.';return}
+const nv=$('note').value.trim();if(nv){notes[pick.key]=nv;try{localStorage.setItem('saveora_notes',JSON.stringify(notes))}catch(e){}}
+$('box').hidden=true;draw();cheer(v)};
+let timer,armed=null;
+function cheer(v){const c=$('cheer');c.textContent=v>=1000?'👑 Wow! ₹'+v+'! Nee dhaan savings queen!':v>=500?'🤑 Semma! Panamazhai!':v>=200?'🌟 Awesome! Kalakkura!':v>=100?'💪 Super! Keep it up!':v>=50?'🎉 Yeah!':'🌱 Nalla start!';c.hidden=false;clearTimeout(timer);timer=setTimeout(()=>c.hidden=true,3000);
+for(let i=0;i<(v>=1000?60:v>=500?30:0);i++){const s=document.createElement('span');s.className='rain';s.textContent=['💸','💰','🪙'][i%3];s.style.left=Math.random()*90+'%';s.style.animationDelay=Math.random()+'s';s.setAttribute('aria-hidden','true');document.body.append(s);setTimeout(()=>s.remove(),3800)}}
+$('cancel').onclick=()=>$('box').hidden=true;
+$('prev').onclick=()=>{m--;draw()};$('next').onclick=()=>{m++;draw()};
+draw();
+</script><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');</script></body></html>
